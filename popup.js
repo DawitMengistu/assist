@@ -73,8 +73,6 @@ const loadStorageState = async () => {
 };
 
 document.addEventListener("DOMContentLoaded", async () => {
-    const statusEl = document.getElementById("status");
-    const debugEl = document.getElementById("debug");
     const toggleEl = document.getElementById("toggleTracking");
     const toggleDetailsEl = document.getElementById("toggleDetails");
     const totalSavedEl = document.getElementById("totalSaved");
@@ -101,8 +99,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         const tab = tabs[0];
 
         if (!tab?.id) {
-            statusEl.textContent = "No active tab found.";
-            debugEl.textContent = "Open a normal browser tab and try again.";
             toggleEl.disabled = true;
             toggleDetailsEl.disabled = true;
             brightnessSliderEl.disabled = true;
@@ -110,24 +106,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         const isYoutube = tab.url?.includes("youtube.com");
-        debugEl.textContent = `Active tab: ${tab.url ?? "unknown"}`;
 
         if (isYoutube) {
             try {
                 await ensureContentScript(tab);
-                statusEl.textContent = `Tracking is ${state.enabled ? "on" : "off"}.`;
             } catch (error) {
-                statusEl.textContent = "Failed to start tracking on this tab.";
-                debugEl.textContent = `${debugEl.textContent}\n${error.message}`;
+                toggleEl.disabled = true;
+                toggleDetailsEl.disabled = true;
+                brightnessSliderEl.disabled = true;
             }
-        } else {
-            statusEl.textContent = "Open a YouTube watch page to use tracking.";
         }
 
         toggleEl.addEventListener("change", async () => {
             const nextEnabled = toggleEl.checked;
             await chrome.storage.local.set({ [ENABLED_STORAGE_KEY]: nextEnabled });
-            statusEl.textContent = `Tracking turned ${nextEnabled ? "on" : "off"}.`;
         });
 
         toggleDetailsEl.addEventListener("change", async () => {
@@ -167,7 +159,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
         });
     } catch (error) {
-        statusEl.textContent = "Error loading popup.";
-        debugEl.textContent = error?.message ?? String(error);
+        toggleEl.disabled = true;
+        toggleDetailsEl.disabled = true;
+        brightnessSliderEl.disabled = true;
     }
 });
