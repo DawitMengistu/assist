@@ -7,15 +7,24 @@ const DEFAULT_BRIGHTNESS = 58;
 const formatSeconds = (seconds) => {
     const totalSeconds = Math.abs(Math.floor(Number.isFinite(seconds) ? seconds : 0));
     const sign = seconds < 0 ? "-" : "";
-    const hours = Math.floor(totalSeconds / 3600);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const remainingSeconds = totalSeconds % 60;
 
-    if (hours > 0) {
-        return `${sign}${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+    if (days > 0) {
+        return `${sign}${days}d ${hours}h ${minutes}m`;
     }
 
-    return `${sign}${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+    if (hours > 0) {
+        return `${sign}${hours}h ${minutes}m ${remainingSeconds}s`;
+    }
+
+    if (minutes > 0) {
+        return `${sign}${minutes}m ${remainingSeconds}s`;
+    }
+
+    return `${sign}${remainingSeconds}s`;
 };
 
 const normalizeStats = (value) => {

@@ -15,6 +15,7 @@ if (window.__youtubeSpeedOverlayLoaded) {
     const SHOW_DETAILS_STORAGE_KEY = "youtubeOverlayShowDetails";
     const DEFAULT_BRIGHTNESS = 58;
     const DEFAULT_DAILY_GOAL_SECONDS = 3600;
+    const GOAL_STEP_SECONDS = 3600;
 
     let trackingEnabled = true;
     let overlayBrightness = DEFAULT_BRIGHTNESS;
@@ -128,11 +129,8 @@ if (window.__youtubeSpeedOverlayLoaded) {
     const getOverlay = () => document.getElementById(OVERLAY_ID);
 
     const getTodayGoalSeconds = () => {
-        if (totalSavedTodaySeconds <= DEFAULT_DAILY_GOAL_SECONDS) {
-            return DEFAULT_DAILY_GOAL_SECONDS;
-        }
-
-        return Math.ceil(totalSavedTodaySeconds / DEFAULT_DAILY_GOAL_SECONDS) * DEFAULT_DAILY_GOAL_SECONDS;
+        const goalSteps = Math.max(1, Math.ceil(totalSavedTodaySeconds / GOAL_STEP_SECONDS));
+        return goalSteps * GOAL_STEP_SECONDS;
     };
 
     const removeOverlay = () => {
@@ -204,11 +202,10 @@ if (window.__youtubeSpeedOverlayLoaded) {
             overlay.style.boxShadow = "0 10px 30px rgba(0, 0, 0, 0.28)";
             overlay.style.border = "1px solid rgba(255, 255, 255, 0.12)";
             overlay.innerHTML = [
-                '<div style="display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:2px;">',
-                '<div data-field="today-total" style="font-size:14px; font-weight:700;">0s</div>',
+                '<div style="display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:4px;">',
+                '<div data-field="today-caption" style="font-size:11px; color:rgba(255,255,255,0.68);">0:00 / 1:00:00</div>',
                 '<div data-field="current-speed" style="font-size:11px; font-weight:600; color:rgba(255,255,255,0.72);">1x</div>',
                 "</div>",
-                '<div data-field="today-caption" style="font-size:11px; color:rgba(255,255,255,0.68); margin-bottom:8px;">0:00 of 1:00:00 goal</div>',
                 '<div style="height:8px; border-radius:999px; background:rgba(62,62,62,0.95); overflow:hidden;">',
                 '<div data-field="today-progress-fill" style="height:100%; width:0%; background:linear-gradient(90deg, #6b7280, #d1d5db);"></div>',
                 "</div>",
@@ -289,12 +286,11 @@ if (window.__youtubeSpeedOverlayLoaded) {
         const todayGoalSeconds = getTodayGoalSeconds();
         const todayProgress = `${clamp((totalSavedTodaySeconds / todayGoalSeconds) * 100, 0, 100).toFixed(2)}%`;
 
-        setOverlayField(overlay, "today-total", formatCompactDuration(totalSavedTodaySeconds));
         setOverlayField(overlay, "current-speed", video ? `${video.playbackRate}x` : "1x");
         setOverlayField(
             overlay,
             "today-caption",
-            `${formatSeconds(totalSavedTodaySeconds)} of ${formatSeconds(todayGoalSeconds)} goal`
+            `${formatSeconds(totalSavedTodaySeconds)} / ${formatSeconds(todayGoalSeconds)}`
         );
         setOverlayField(overlay, "today-progress-fill", todayProgress);
         setOverlayField(overlay, "details", overlayShowDetails ? "block" : "none");
