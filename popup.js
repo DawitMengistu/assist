@@ -228,19 +228,11 @@ const repairLocalStatsIfNeeded = async () => {
 };
 
 const friendlyAuthError = (error) => {
-    const message = String(error?.message || error || "");
+    const message = String(error?.message || error || "").trim();
     const lower = message.toLowerCase();
 
     if (lower.includes("only one web auth flow")) {
         return "Sign-in is already open. Close the other Google window and try again.";
-    }
-
-    if (lower.includes("redirect_uri")) {
-        return "Google sign-in is misconfigured. Ask the developer to update the redirect URI.";
-    }
-
-    if (lower.includes("bad client id") || lower.includes("invalid_client")) {
-        return "Google sign-in is misconfigured. Please try again in a few minutes.";
     }
 
     if (lower.includes("access_denied") || lower.includes("the user did not approve") || lower.includes("cancelled")) {
@@ -248,11 +240,12 @@ const friendlyAuthError = (error) => {
     }
 
     if (lower.includes("failed to fetch") || lower.includes("network")) {
-        return "Could not reach Assist sync server. Make sure it is running.";
+        return "Could not reach Assist sync server.";
     }
 
-    if (lower.includes("failed to verify google") || lower.includes("audience mismatch") || lower.includes("not configured")) {
-        return message;
+    // Show the real server/Google reason while we finish auth setup.
+    if (message) {
+        return message.length > 180 ? `${message.slice(0, 180)}…` : message;
     }
 
     return "Sign-in failed. Please try again.";
