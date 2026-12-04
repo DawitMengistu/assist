@@ -42,37 +42,11 @@
         }
 
         .brand {
-            display: flex;
-            align-items: center;
-            gap: 8px;
             font-size: 13px;
             font-weight: 600;
             letter-spacing: 0.12em;
             text-transform: uppercase;
             color: var(--text);
-        }
-
-        .brand-logo {
-            width: 22px;
-            height: 22px;
-            border-radius: 5px;
-            object-fit: cover;
-            display: block;
-        }
-
-        .stats-logo-wrap {
-            margin-top: 14px;
-            margin-bottom: 2px;
-            display: flex;
-            justify-content: center;
-        }
-
-        .stats-logo {
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            object-fit: cover;
-            opacity: 0.92;
         }
 
         .chip {
@@ -312,10 +286,7 @@
 
 <body>
     <div class="row">
-        <div class="brand">
-            <img class="brand-logo" src="icons/icon-48.png" alt="Assist">
-            <span>Assist</span>
-        </div>
+        <div class="brand">Assist</div>
         <div id="statusChip" class="chip">Local</div>
     </div>
 
@@ -420,10 +391,6 @@
             <div class="label">Per day</div>
             <div id="dailyList"></div>
             <div id="dailyEmpty" class="hint" style="display:none;">No daily stats yet. Watch at >1x to start filling this.</div>
-        </div>
-
-        <div class="stats-logo-wrap">
-            <img class="stats-logo" src="icons/icon-48.png" alt="Assist">
         </div>
     </div>
 
