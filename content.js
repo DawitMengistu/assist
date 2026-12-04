@@ -1,7 +1,18 @@
 if (window.__youtubeSpeedOverlayLoaded) {
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (message?.type === "ping-content-script") {
+            window.dispatchEvent(new CustomEvent("assist-refresh-overlay"));
             sendResponse({ status: "running" });
+            return;
+        }
+
+        if (message?.type === "apply-default-speed") {
+            window.dispatchEvent(
+                new CustomEvent("assist-apply-default-speed", {
+                    detail: { speed: message.speed, force: message.force === true }
+                })
+            );
+            sendResponse({ status: "applied" });
         }
     });
 } else {
@@ -13,11 +24,20 @@ if (window.__youtubeSpeedOverlayLoaded) {
     const BRIGHTNESS_STORAGE_KEY = "youtubeOverlayBrightness";
     const STATS_STORAGE_KEY = "youtubeSpeedStats";
     const SHOW_DETAILS_STORAGE_KEY = "youtubeOverlayShowDetails";
+    const DEFAULT_SPEED_STORAGE_KEY = "assistDefaultPlaybackSpeed";
     const DEFAULT_BRIGHTNESS = 58;
+    const DEFAULT_PLAYBACK_SPEED = 1.25;
+    const PLAYBACK_SPEED_OPTIONS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
     const DEFAULT_DAILY_GOAL_SECONDS = 3600;
     const GOAL_STEP_SECONDS = 3600;
 
     let trackingEnabled = true;
+    let defaultPlaybackSpeed = DEFAULT_PLAYBACK_SPEED;
+    let userOverrodeSpeed = false;
+    let applyingDefaultSpeed = false;
+    let defaultSpeedAppliedForVideo = false;
+    let defaultSpeedRetryTimeouts = [];
+    let overlaySetupRetryTimeouts = [];
     let overlayBrightness = DEFAULT_BRIGHTNESS;
     let overlayShowDetails = false;
     let currentVideo = null;
@@ -114,6 +134,94 @@ if (window.__youtubeSpeedOverlayLoaded) {
     };
 
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+    const normalizePlaybackSpeed = (value) => {
+        const speed = Number(value);
+        return PLAYBACK_SPEED_OPTIONS.includes(speed) ? speed : DEFAULT_PLAYBACK_SPEED;
+    };
+
+    const clearDefaultSpeedRetries = () => {
+        for (const timeoutId of defaultSpeedRetryTimeouts) {
+            clearTimeout(timeoutId);
+        }
+
+        defaultSpeedRetryTimeouts = [];
+    };
+
+    const clearOverlaySetupRetries = () => {
+        for (const timeoutId of overlaySetupRetryTimeouts) {
+            clearTimeout(timeoutId);
+        }
+
+        overlaySetupRetryTimeouts = [];
+    };
+
+    const scheduleOverlaySetupRetries = () => {
+        clearOverlaySetupRetries();
+
+        for (const delay of [0, 250, 600, 1200, 2500, 5000]) {
+            const timeoutId = window.setTimeout(() => {
+                if (window.location.pathname === "/watch") {
+                    setupVideoOverlay();
+                }
+            }, delay);
+
+            overlaySetupRetryTimeouts.push(timeoutId);
+        }
+    };
+
+    const applyDefaultSpeed = (video, { force = false } = {}) => {
+        if (!video) {
+            return;
+        }
+
+        if (!force && userOverrodeSpeed) {
+            return;
+        }
+
+        const targetSpeed = defaultPlaybackSpeed;
+        if (Math.abs(video.playbackRate - targetSpeed) < 0.01) {
+            if (force) {
+                userOverrodeSpeed = false;
+            }
+
+            defaultSpeedAppliedForVideo = true;
+            return;
+        }
+
+        applyingDefaultSpeed = true;
+
+        try {
+            video.playbackRate = targetSpeed;
+
+            const player = document.getElementById("movie_player");
+            if (player && typeof player.setPlaybackRate === "function") {
+                player.setPlaybackRate(targetSpeed);
+            }
+        } finally {
+            applyingDefaultSpeed = false;
+        }
+
+        if (force) {
+            userOverrodeSpeed = false;
+        }
+
+        defaultSpeedAppliedForVideo = true;
+    };
+
+    const scheduleDefaultSpeedRetries = (video) => {
+        clearDefaultSpeedRetries();
+
+        for (const delay of [50, 150, 350, 700, 1200, 2000]) {
+            const timeoutId = window.setTimeout(() => {
+                if (video === currentVideo && video.isConnected && !userOverrodeSpeed) {
+                    applyDefaultSpeed(video);
+                }
+            }, delay);
+
+            defaultSpeedRetryTimeouts.push(timeoutId);
+        }
+    };
 
     const getCurrentVideoId = () => {
         if (window.location.pathname !== "/watch") {
@@ -427,7 +535,21 @@ if (window.__youtubeSpeedOverlayLoaded) {
         const sampleAndRender = () => samplePlayback(video);
         const resetAndRender = () => {
             resetSampleState(video);
+
+            if (!userOverrodeSpeed) {
+                applyDefaultSpeed(video);
+            }
+
             updateOverlay(video);
+        };
+        const onRateChange = () => {
+            if (applyingDefaultSpeed || !defaultSpeedAppliedForVideo) {
+                return;
+            }
+
+            if (Math.abs(video.playbackRate - defaultPlaybackSpeed) >= 0.01) {
+                userOverrodeSpeed = true;
+            }
         };
 
         const sampleEvents = ["timeupdate", "pause", "ratechange", "ended"];
@@ -436,6 +558,8 @@ if (window.__youtubeSpeedOverlayLoaded) {
         for (const eventName of sampleEvents) {
             video.addEventListener(eventName, sampleAndRender);
         }
+
+        video.addEventListener("ratechange", onRateChange);
 
         for (const eventName of resetEvents) {
             video.addEventListener(eventName, resetAndRender);
@@ -455,6 +579,8 @@ if (window.__youtubeSpeedOverlayLoaded) {
             for (const eventName of sampleEvents) {
                 video.removeEventListener(eventName, sampleAndRender);
             }
+
+            video.removeEventListener("ratechange", onRateChange);
 
             for (const eventName of resetEvents) {
                 video.removeEventListener(eventName, resetAndRender);
@@ -482,9 +608,12 @@ if (window.__youtubeSpeedOverlayLoaded) {
         }
 
         clearRefreshInterval();
+        clearDefaultSpeedRetries();
         await flushPendingStats();
         clearFlushTimeout();
 
+        userOverrodeSpeed = false;
+        defaultSpeedAppliedForVideo = false;
         currentVideo = null;
         currentVideoId = null;
         currentVideoTitle = "";
@@ -497,12 +626,6 @@ if (window.__youtubeSpeedOverlayLoaded) {
     };
 
     const setupVideoOverlay = async () => {
-        if (!trackingEnabled) {
-            await detachCurrentVideo();
-            removeOverlay();
-            return;
-        }
-
         if (window.location.pathname !== "/watch") {
             await detachCurrentVideo();
             removeOverlay();
@@ -513,8 +636,11 @@ if (window.__youtubeSpeedOverlayLoaded) {
         const playerHost = document.querySelector(PLAYER_HOST_SELECTOR);
         const videoId = getCurrentVideoId();
         if (!video || !playerHost || !videoId) {
+            scheduleOverlaySetupRetries();
             return;
         }
+
+        clearOverlaySetupRetries();
 
         if (video !== currentVideo || videoId !== currentVideoId) {
             await detachCurrentVideo();
@@ -533,19 +659,28 @@ if (window.__youtubeSpeedOverlayLoaded) {
             totalSavedTodaySeconds = storedState.totalSavedTodaySeconds;
             pendingSavedSeconds = 0;
             pendingTrackedSeconds = 0;
+            userOverrodeSpeed = false;
+            defaultSpeedAppliedForVideo = false;
             resetSampleState(video);
             bindVideoEvents(video);
+            applyDefaultSpeed(video);
+            scheduleDefaultSpeedRetries(video);
         }
 
         currentVideoTitle = document.title.replace(/\s*-\s*YouTube\s*$/, "");
         currentVideoDuration = Number.isFinite(video.duration) ? video.duration : currentVideoDuration;
-        updateOverlay(video);
+
+        if (trackingEnabled) {
+            updateOverlay(video);
+        } else {
+            removeOverlay();
+        }
     };
 
     const handleWatchChange = async () => {
         const nextWatchKey = getCurrentWatchKey();
         if (nextWatchKey === lastKnownWatchKey) {
-            if (trackingEnabled && window.location.pathname === "/watch" && !currentVideo) {
+            if (window.location.pathname === "/watch" && !currentVideo) {
                 setupVideoOverlay();
             }
             return;
@@ -555,10 +690,8 @@ if (window.__youtubeSpeedOverlayLoaded) {
         await detachCurrentVideo();
         removeOverlay();
 
-        if (trackingEnabled && window.location.pathname === "/watch") {
-            window.setTimeout(() => {
-                setupVideoOverlay();
-            }, 250);
+        if (window.location.pathname === "/watch") {
+            scheduleOverlaySetupRetries();
         }
     };
 
@@ -566,9 +699,7 @@ if (window.__youtubeSpeedOverlayLoaded) {
         trackingEnabled = enabled;
 
         if (!trackingEnabled) {
-            await detachCurrentVideo();
             removeOverlay();
-            return;
         }
 
         setupVideoOverlay();
@@ -587,21 +718,56 @@ if (window.__youtubeSpeedOverlayLoaded) {
         updateOverlay(currentVideo);
     };
 
+    const applyDefaultSpeedState = (speed, { force = false } = {}) => {
+        defaultPlaybackSpeed = normalizePlaybackSpeed(speed);
+
+        if (!currentVideo) {
+            return;
+        }
+
+        applyDefaultSpeed(currentVideo, { force });
+
+        if (force) {
+            scheduleDefaultSpeedRetries(currentVideo);
+        }
+    };
+
+    window.addEventListener("assist-apply-default-speed", (event) => {
+        applyDefaultSpeedState(event.detail?.speed, { force: event.detail?.force === true });
+    });
+
+    window.addEventListener("assist-refresh-overlay", () => {
+        scheduleOverlaySetupRetries();
+    });
+
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (message?.type === "ping-content-script") {
-            sendResponse({ status: "running", trackingEnabled, overlayBrightness, overlayShowDetails });
+            scheduleOverlaySetupRetries();
+            sendResponse({
+                status: "running",
+                trackingEnabled,
+                overlayBrightness,
+                overlayShowDetails,
+                defaultPlaybackSpeed
+            });
+        }
+
+        if (message?.type === "apply-default-speed") {
+            applyDefaultSpeedState(message.speed, { force: message.force === true });
+            sendResponse({ status: "applied", defaultPlaybackSpeed });
         }
     });
 
     chrome.storage.local.get(
-        [ENABLED_STORAGE_KEY, BRIGHTNESS_STORAGE_KEY, SHOW_DETAILS_STORAGE_KEY],
-        ({ youtubeOverlayEnabled, youtubeOverlayBrightness, youtubeOverlayShowDetails }) => {
+        [ENABLED_STORAGE_KEY, BRIGHTNESS_STORAGE_KEY, SHOW_DETAILS_STORAGE_KEY, DEFAULT_SPEED_STORAGE_KEY],
+        ({ youtubeOverlayEnabled, youtubeOverlayBrightness, youtubeOverlayShowDetails, assistDefaultPlaybackSpeed }) => {
             trackingEnabled = youtubeOverlayEnabled !== false;
             applyBrightnessState(
                 Number.isFinite(youtubeOverlayBrightness) ? youtubeOverlayBrightness : DEFAULT_BRIGHTNESS
             );
             applyShowDetailsState(youtubeOverlayShowDetails === true);
-            setupVideoOverlay();
+            defaultPlaybackSpeed = normalizePlaybackSpeed(assistDefaultPlaybackSpeed);
+            scheduleOverlaySetupRetries();
         }
     );
 
@@ -622,6 +788,10 @@ if (window.__youtubeSpeedOverlayLoaded) {
             applyShowDetailsState(changes[SHOW_DETAILS_STORAGE_KEY].newValue === true);
         }
 
+        if (changes[DEFAULT_SPEED_STORAGE_KEY]) {
+            applyDefaultSpeedState(changes[DEFAULT_SPEED_STORAGE_KEY].newValue, { force: true });
+        }
+
         if (changes[STATS_STORAGE_KEY]) {
             const nextStats = normalizeStats(changes[STATS_STORAGE_KEY].newValue);
             const todayKey = getTodayKey();
@@ -635,6 +805,9 @@ if (window.__youtubeSpeedOverlayLoaded) {
     document.addEventListener("yt-navigate-finish", () => {
         window.setTimeout(() => {
             handleWatchChange();
+            if (window.location.pathname === "/watch") {
+                scheduleOverlaySetupRetries();
+            }
         }, 200);
     });
 
@@ -648,5 +821,13 @@ if (window.__youtubeSpeedOverlayLoaded) {
 
     setInterval(() => {
         handleWatchChange();
+
+        if (
+            trackingEnabled &&
+            window.location.pathname === "/watch" &&
+            (!currentVideo || !getOverlay())
+        ) {
+            setupVideoOverlay();
+        }
     }, 1000);
 }

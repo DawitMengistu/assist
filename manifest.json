@@ -1,8 +1,8 @@
 {
     "manifest_version": 3,
     "name": "Assist",
-    "version": "1.0.0",
-    "description": "Track YouTube playback speed time saved with a local-only overlay and popup summary.",
+    "version": "1.1.1",
+    "description": "YouTube default playback speed, local time-saved tracking, and optional anonymous sync across browsers.",
     "icons": {
         "16": "icons/icon-16.png",
         "32": "icons/icon-32.png",
@@ -13,19 +13,33 @@
         "tabs",
         "activeTab",
         "scripting",
-        "storage"
+        "storage",
+        "identity"
     ],
     "host_permissions": [
-        "*://*.youtube.com/watch*"
+        "*://*.youtube.com/*",
+        "http://localhost:3000/*",
+        "https://*.vercel.app/*",
+        "https://accounts.google.com/*",
+        "https://oauth2.googleapis.com/*",
+        "https://www.googleapis.com/*"
     ],
+    "oauth2": {
+        "client_id": "794340920288-rsh3o2kiup2b54jma2epp4q93sb02f24.apps.googleusercontent.com",
+        "scopes": [
+            "openid",
+            "https://www.googleapis.com/auth/userinfo.profile"
+        ]
+    },
     "content_scripts": [
         {
             "matches": [
-                "*://*.youtube.com/watch*"
+                "*://*.youtube.com/*"
             ],
             "js": [
                 "content.js"
-            ]
+            ],
+            "run_at": "document_idle"
         }
     ],
     "action": {
