@@ -8,7 +8,7 @@ const LAST_SYNCED_STORAGE_KEY = "assistLastSyncedAt";
 const DEFAULT_BRIGHTNESS = 58;
 const DEFAULT_PLAYBACK_SPEED = 1.5;
 const PLAYBACK_SPEED_OPTIONS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-const API_BASE_URL = "http://localhost:3000";
+const API_BASE_URL = "https://assist-web-gold.vercel.app";
 
 const formatSeconds = (seconds) => {
     const totalSeconds = Math.abs(Math.floor(Number.isFinite(seconds) ? seconds : 0));

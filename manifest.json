@@ -19,6 +19,7 @@
     "host_permissions": [
         "*://*.youtube.com/*",
         "http://localhost:3000/*",
+        "https://assist-web-gold.vercel.app/*",
         "https://*.vercel.app/*",
         "https://accounts.google.com/*",
         "https://oauth2.googleapis.com/*",
