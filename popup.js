@@ -251,6 +251,10 @@ const friendlyAuthError = (error) => {
         return "Could not reach Assist sync server. Make sure it is running.";
     }
 
+    if (lower.includes("failed to verify google") || lower.includes("audience mismatch") || lower.includes("not configured")) {
+        return message;
+    }
+
     return "Sign-in failed. Please try again.";
 };
 
@@ -293,9 +297,12 @@ const getGoogleAccessToken = () =>
         const nonce = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
         authUrl.searchParams.set("client_id", clientId);
-        authUrl.searchParams.set("response_type", "token id_token");
+        authUrl.searchParams.set("response_type", "id_token token");
         authUrl.searchParams.set("redirect_uri", redirectUri);
-        authUrl.searchParams.set("scope", "openid");
+        authUrl.searchParams.set(
+            "scope",
+            "openid https://www.googleapis.com/auth/userinfo.profile"
+        );
         authUrl.searchParams.set("nonce", nonce);
         authUrl.searchParams.set("prompt", "select_account");
 
