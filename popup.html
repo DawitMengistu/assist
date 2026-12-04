@@ -67,6 +67,40 @@
             color: #c9d2f5;
         }
 
+        .tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0;
+            margin-top: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab {
+            padding: 10px 8px;
+            border: none;
+            border-bottom: 2px solid transparent;
+            background: transparent;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+
+        .tab.active {
+            color: var(--blue);
+            border-bottom-color: var(--blue);
+        }
+
+        .panel {
+            display: none;
+        }
+
+        .panel.active {
+            display: block;
+        }
+
         .card {
             margin-top: 10px;
             padding: 12px;
@@ -100,6 +134,55 @@
             font-size: 26px;
             font-weight: 600;
             line-height: 1;
+            color: var(--text);
+        }
+
+        .value.small {
+            font-size: 18px;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .day-row {
+            display: grid;
+            grid-template-columns: 52px 1fr 58px;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .day-row:first-child {
+            margin-top: 0;
+        }
+
+        .day-label {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .day-track {
+            height: 8px;
+            border-radius: 999px;
+            background: #333;
+            overflow: hidden;
+        }
+
+        .day-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: var(--blue);
+        }
+
+        .day-value {
+            font-size: 11px;
+            font-weight: 600;
+            text-align: right;
             color: var(--text);
         }
 
@@ -207,78 +290,109 @@
         <div id="statusChip" class="chip">Local</div>
     </div>
 
-    <div class="card">
-        <div class="label">Total time saved</div>
-        <div id="totalSaved" class="value">0:00</div>
+    <div class="tabs">
+        <button id="tabSettings" class="tab active" type="button">Settings</button>
+        <button id="tabStats" class="tab" type="button">Stats</button>
     </div>
 
-    <div class="card">
-        <div class="row">
-            <div>
-                <div class="title">Default speed</div>
-                <div class="hint">Applied to every new video you open.</div>
-            </div>
-            <select id="defaultSpeed">
-                <option value="0.25">0.25x</option>
-                <option value="0.5">0.5x</option>
-                <option value="0.75">0.75x</option>
-                <option value="1">1x</option>
-                <option value="1.25">1.25x</option>
-                <option value="1.5">1.5x</option>
-                <option value="1.75">1.75x</option>
-                <option value="2">2x</option>
-            </select>
+    <div id="panelSettings" class="panel active">
+        <div class="card">
+            <div class="label">Total time saved</div>
+            <div id="totalSaved" class="value">0:00</div>
         </div>
-    </div>
 
-    <div class="card">
-        <div class="row">
-            <div>
-                <div class="title">Overlay transparency</div>
-                <div class="hint">0 hides it. 100 shows it fully.</div>
-            </div>
-            <span id="brightnessValue">58%</span>
-        </div>
-        <input id="brightnessSlider" type="range" min="0" max="100" step="1" value="58">
-    </div>
-
-    <label class="card row" style="cursor:pointer;">
-        <div>
-            <div class="title">Show extra overlay stats</div>
-            <div class="hint">Video detail lines under the bar.</div>
-        </div>
-        <input id="toggleDetails" type="checkbox">
-    </label>
-
-    <div id="authSection" class="card">
-        <div id="signedOutRow">
-            <button id="signInButton" class="primary" type="button">
-                <svg class="google-icon" viewBox="0 0 48 48" aria-hidden="true">
-                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
-                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
-                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
-                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
-                </svg>
-                <span>Sign in with Google</span>
-            </button>
-            <div class="hint" style="margin-top:8px;">Optional. Sync settings and time saved across browsers anonymously.</div>
-        </div>
-        <div id="signedInRow" style="display:none;">
+        <div class="card">
             <div class="row">
                 <div>
-                    <div class="title">Signed in</div>
-                    <div id="syncStatusText" class="hint">Sync ready</div>
+                    <div class="title">Default speed</div>
+                    <div class="hint">Applied to every new video you open.</div>
                 </div>
-                <button id="signOutButton" class="secondary" type="button">Sign out</button>
+                <select id="defaultSpeed">
+                    <option value="0.25">0.25x</option>
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1">1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="1.75">1.75x</option>
+                    <option value="2">2x</option>
+                </select>
             </div>
         </div>
-        <div id="authError"></div>
+
+        <div class="card">
+            <div class="row">
+                <div>
+                    <div class="title">Overlay transparency</div>
+                    <div class="hint">0 hides it. 100 shows it fully.</div>
+                </div>
+                <span id="brightnessValue">58%</span>
+            </div>
+            <input id="brightnessSlider" type="range" min="0" max="100" step="1" value="58">
+        </div>
+
+        <label class="card row" style="cursor:pointer;">
+            <div>
+                <div class="title">Show extra overlay stats</div>
+                <div class="hint">Video detail lines under the bar.</div>
+            </div>
+            <input id="toggleDetails" type="checkbox">
+        </label>
+
+        <div id="authSection" class="card">
+            <div id="signedOutRow">
+                <button id="signInButton" class="primary" type="button">
+                    <svg class="google-icon" viewBox="0 0 48 48" aria-hidden="true">
+                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+                        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+                    </svg>
+                    <span>Sign in with Google</span>
+                </button>
+                <div class="hint" style="margin-top:8px;">Optional. Sync settings and time saved across browsers anonymously.</div>
+            </div>
+            <div id="signedInRow" style="display:none;">
+                <div class="row">
+                    <div>
+                        <div class="title">Signed in</div>
+                        <div id="syncStatusText" class="hint">Sync ready</div>
+                    </div>
+                    <button id="signOutButton" class="secondary" type="button">Sign out</button>
+                </div>
+            </div>
+            <div id="authError"></div>
+        </div>
+
+        <label class="footer-toggle row">
+            <span>Tracking enabled</span>
+            <input id="toggleTracking" type="checkbox">
+        </label>
     </div>
 
-    <label class="footer-toggle row">
-        <span>Tracking enabled</span>
-        <input id="toggleTracking" type="checkbox">
-    </label>
+    <div id="panelStats" class="panel">
+        <div class="stat-grid">
+            <div class="card" style="margin-top:10px;">
+                <div class="label">Today</div>
+                <div id="statsToday" class="value small">0s</div>
+            </div>
+            <div class="card" style="margin-top:10px;">
+                <div class="label">Last 7 days</div>
+                <div id="statsWeek" class="value small">0s</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">All time</div>
+            <div id="statsAllTime" class="value small">0s</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Per day</div>
+            <div id="dailyList"></div>
+            <div id="dailyEmpty" class="hint" style="display:none;">No daily stats yet. Watch at >1x to start filling this.</div>
+        </div>
+    </div>
 
     <script src="popup.js"></script>
 </body>

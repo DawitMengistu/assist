@@ -33,6 +33,33 @@ const formatSeconds = (seconds) => {
     return `${sign}${remainingSeconds}s`;
 };
 
+const getDateKey = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
+
+const buildLastDays = (dailySavedByDate = {}, count = 7) => {
+    const days = [];
+    const today = new Date();
+
+    for (let offset = count - 1; offset >= 0; offset -= 1) {
+        const date = new Date(today);
+        date.setHours(12, 0, 0, 0);
+        date.setDate(today.getDate() - offset);
+        const key = getDateKey(date);
+        const seconds = Number.isFinite(dailySavedByDate[key]) ? dailySavedByDate[key] : 0;
+        days.push({
+            key,
+            seconds,
+            label: date.toLocaleDateString(undefined, { weekday: "short" })
+        });
+    }
+
+    return days;
+};
+
 const normalizeStats = (value) => {
     const stats = value && typeof value === "object" ? value : {};
     const dailySavedByDate =
@@ -331,6 +358,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const signOutButtonEl = document.getElementById("signOutButton");
     const syncStatusTextEl = document.getElementById("syncStatusText");
     const authErrorEl = document.getElementById("authError");
+    const tabSettingsEl = document.getElementById("tabSettings");
+    const tabStatsEl = document.getElementById("tabStats");
+    const panelSettingsEl = document.getElementById("panelSettings");
+    const panelStatsEl = document.getElementById("panelStats");
+    const statsTodayEl = document.getElementById("statsToday");
+    const statsWeekEl = document.getElementById("statsWeek");
+    const statsAllTimeEl = document.getElementById("statsAllTime");
+    const dailyListEl = document.getElementById("dailyList");
+    const dailyEmptyEl = document.getElementById("dailyEmpty");
 
     let sessionToken = "";
     let syncInFlight = false;
@@ -352,6 +388,41 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const renderTotalSaved = (seconds) => {
         totalSavedEl.textContent = formatSeconds(seconds);
+    };
+
+    const setActiveTab = (tabName) => {
+        const isSettings = tabName === "settings";
+        tabSettingsEl.classList.toggle("active", isSettings);
+        tabStatsEl.classList.toggle("active", !isSettings);
+        panelSettingsEl.classList.toggle("active", isSettings);
+        panelStatsEl.classList.toggle("active", !isSettings);
+    };
+
+    const renderStats = (stats) => {
+        const days = buildLastDays(stats.dailySavedByDate, 7);
+        const todaySeconds = days[days.length - 1]?.seconds || 0;
+        const weekSeconds = days.reduce((total, day) => total + day.seconds, 0);
+        const allTimeSeconds = resolveTotalSavedSeconds(stats);
+        const maxDay = Math.max(...days.map((day) => day.seconds), 1);
+
+        statsTodayEl.textContent = formatSeconds(todaySeconds);
+        statsWeekEl.textContent = formatSeconds(weekSeconds);
+        statsAllTimeEl.textContent = formatSeconds(allTimeSeconds);
+
+        const hasAnyDay = days.some((day) => day.seconds > 0);
+        dailyEmptyEl.style.display = hasAnyDay ? "none" : "block";
+        dailyListEl.innerHTML = days
+            .map((day) => {
+                const width = `${Math.max(4, (day.seconds / maxDay) * 100).toFixed(1)}%`;
+                return [
+                    '<div class="day-row">',
+                    `<div class="day-label">${day.label}</div>`,
+                    '<div class="day-track"><div class="day-fill" style="width:' + width + ';"></div></div>',
+                    `<div class="day-value">${formatSeconds(day.seconds)}</div>`,
+                    "</div>"
+                ].join("");
+            })
+            .join("");
     };
 
     const setAuthError = (message) => {
@@ -405,6 +476,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             defaultSpeedEl.value = String(nextState.defaultSpeed);
             renderBrightness(nextState.brightness);
             renderTotalSaved(nextState.stats.totalSavedSeconds);
+            renderStats(nextState.stats);
             renderAuthState({ signedIn: true, lastSyncedAt: nextState.lastSyncedAt });
             setAuthError("");
         } catch (error) {
@@ -427,7 +499,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         defaultSpeedEl.value = String(state.defaultSpeed);
         renderBrightness(state.brightness);
         renderTotalSaved(Math.max(state.stats.totalSavedSeconds, repairedTotal || 0));
+        renderStats({
+            ...state.stats,
+            totalSavedSeconds: Math.max(state.stats.totalSavedSeconds, repairedTotal || 0)
+        });
         renderAuthState({ signedIn: Boolean(sessionToken), lastSyncedAt: state.lastSyncedAt });
+
+        tabSettingsEl.addEventListener("click", () => setActiveTab("settings"));
+        tabStatsEl.addEventListener("click", () => setActiveTab("stats"));
 
         const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
         const tab = tabs[0];
@@ -564,7 +643,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             if (changes[STATS_STORAGE_KEY]) {
                 const stats = normalizeStats(changes[STATS_STORAGE_KEY].newValue);
-                renderTotalSaved(stats.totalSavedSeconds);
+                renderTotalSaved(resolveTotalSavedSeconds(stats));
+                renderStats(stats);
             }
 
             if (changes[DEFAULT_SPEED_STORAGE_KEY]) {
