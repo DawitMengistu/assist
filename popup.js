@@ -290,11 +290,13 @@ const getGoogleAccessToken = () =>
         }
 
         const redirectUri = chrome.identity.getRedirectURL();
+        const nonce = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
         authUrl.searchParams.set("client_id", clientId);
-        authUrl.searchParams.set("response_type", "token");
+        authUrl.searchParams.set("response_type", "token id_token");
         authUrl.searchParams.set("redirect_uri", redirectUri);
         authUrl.searchParams.set("scope", "openid");
+        authUrl.searchParams.set("nonce", nonce);
         authUrl.searchParams.set("prompt", "select_account");
 
         googleAuthInFlight = true;
@@ -315,14 +317,15 @@ const getGoogleAccessToken = () =>
                 const hash = new URL(responseUrl).hash.replace(/^#/, "");
                 const params = new URLSearchParams(hash);
                 const accessToken = params.get("access_token");
+                const idToken = params.get("id_token");
 
-                if (!accessToken) {
+                if (!accessToken && !idToken) {
                     const query = new URL(responseUrl).searchParams;
-                    reject(new Error(query.get("error") || params.get("error") || "No access token returned"));
+                    reject(new Error(query.get("error") || params.get("error") || "No Google token returned"));
                     return;
                 }
 
-                resolve(accessToken);
+                resolve({ accessToken, idToken });
             }
         );
     });
@@ -581,16 +584,19 @@ document.addEventListener("DOMContentLoaded", async () => {
             setSignInButtonLabel("Signing in…");
 
             try {
-                const googleAccessToken = await getGoogleAccessToken();
+                const googleTokens = await getGoogleAccessToken();
                 const authResult = await apiRequest("/api/auth/google", {
                     method: "POST",
-                    body: { accessToken: googleAccessToken }
+                    body: {
+                        accessToken: googleTokens.accessToken || undefined,
+                        idToken: googleTokens.idToken || undefined
+                    }
                 });
 
                 sessionToken = authResult.token;
                 await chrome.storage.local.set({
                     [SESSION_TOKEN_STORAGE_KEY]: sessionToken,
-                    assistGoogleAccessToken: googleAccessToken
+                    assistGoogleAccessToken: googleTokens.accessToken || ""
                 });
                 renderAuthState({ signedIn: true, lastSyncedAt: null });
                 await syncNow({ showErrors: true });
